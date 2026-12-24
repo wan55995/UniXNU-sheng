@@ -1,4 +1,4 @@
-name: auto-retry macos-lab
+name: auto-retry macos-lab pw
 on:
   workflow_dispatch:
 permissions:
@@ -15,8 +15,8 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -uo pipefail
-          api="https://api.github.com/repos/$REPO/actions/workflows/macos-lab.yml/runs?per_page=10"
-          disp="https://api.github.com/repos/$REPO/actions/workflows/macos-lab.yml/dispatches"
+          api="https://api.github.com/repos/$REPO/actions/workflows/macos-lab-pw.yml/runs?per_page=10"
+          disp="https://api.github.com/repos/$REPO/actions/workflows/macos-lab-pw.yml/dispatches"
           deadline=$(( $(date +%s) + 330*60 ))
           while [ "$(date +%s)" -lt "$deadline" ]; do
             code=$(curl -sS -o /tmp/runs.json -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$api")
