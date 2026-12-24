@@ -1,9 +1,12 @@
-name: auto-retry both lab workflows
+name: auto-retry sheng macos install boot
 on:
   workflow_dispatch:
 permissions:
   actions: write
   contents: read
+concurrency:
+  group: auto-retry-sheng-install
+  cancel-in-progress: false
 jobs:
   retry:
     runs-on: ubuntu-latest
@@ -15,24 +18,21 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -uo pipefail
-          deadline=$(( $(date +%s) + 330*60 ))
+          deadline=$(( $(date +%s) + 340*60 ))
+          wf=macos-lab-install.yml
           while [ "$(date +%s)" -lt "$deadline" ]; do
-            for wf in macos-lab-pw.yml macos-lab-init.yml; do
-              api="https://api.github.com/repos/$REPO/actions/workflows/$wf/runs?per_page=5"
-              disp="https://api.github.com/repos/$REPO/actions/workflows/$wf/dispatches"
-              code=$(curl -sS -o /tmp/runs.json -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$api")
-              busy=1
-              ok=0
-              if [ "$code" = "200" ]; then
-                busy=$(jq '[.workflow_runs[] | select(.status=="queued" or .status=="in_progress" or .status=="requested" or .status=="waiting" or .status=="pending")] | length' /tmp/runs.json)
-                ok=$(jq '[.workflow_runs[] | select(.conclusion=="success")] | length' /tmp/runs.json)
-              fi
-              echo "$(date -u +%H:%M:%S) $wf api=$code busy=$busy success=$ok"
-              if [ "$busy" = "0" ]; then
-                d=$(curl -sS -o /tmp/d.json -w '%{http_code}' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$disp" -d '{"ref":"main","inputs":{"core_ref":"","page_size":"16k","ram":"all","root_storage":"true","export_build_inputs":"false","kernel_cache_key":""}}')
-                echo "$(date -u +%H:%M:%S) $wf dispatch=$d $(head -c 200 /tmp/d.json)"
-              fi
-            done
-            sleep 300
+            api="https://api.github.com/repos/$REPO/actions/workflows/$wf/runs?per_page=10"
+            disp="https://api.github.com/repos/$REPO/actions/workflows/$wf/dispatches"
+            code=$(curl -sS -o /tmp/runs.json -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$api")
+            busy=0
+            if [ "$code" = "200" ]; then
+              busy=$(jq '[.workflow_runs[] | select(.status=="queued" or .status=="in_progress" or .status=="requested" or .status=="waiting" or .status=="pending")] | length' /tmp/runs.json)
+            fi
+            echo "$(date -u +%H:%M:%S) api=$code busy=$busy"
+            if [ "$busy" -lt 2 ]; then
+              d=$(curl -sS -o /tmp/d.json -w '%{http_code}' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$disp" -d '{"ref":"main","inputs":{"core_ref":"","page_size":"16k","ram":"8gb","root_storage":"false","export_build_inputs":"false","kernel_cache_key":""}}')
+              echo "$(date -u +%H:%M:%S) dispatch=$d $(head -c 200 /tmp/d.json)"
+            fi
+            sleep 240
           done
           echo loop-done
